@@ -252,58 +252,120 @@ export default function CustomerDashboard({ currentUser, orders, onLogin, onRegi
                     <th>Order ID</th>
                     <th>Date</th>
                     <th>Items</th>
+                    <th>Delivery & Style Notes</th>
                     <th>Total</th>
                     <th>Status</th>
                   </tr>
                 </thead>
                 <tbody>
-                  {userOrders.map(order => (
-                    <tr key={order.id}>
-                      <td style={{ fontFamily: 'monospace', fontWeight: 'bold' }}>#{order.id.toString().slice(-6)}</td>
-                      <td>{new Date(order.date).toLocaleDateString()}</td>
-                      <td>
-                        <div style={{ fontSize: '0.9rem' }}>
-                          {order.items.map(item => `${item.title} (x${item.quantity})`).join(', ')}
-                        </div>
-                      </td>
-                      <td style={{ fontWeight: 'bold' }}>₹{Number(order.total).toLocaleString('en-IN')}</td>
-                      <td>
-                        <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
-                          <span style={{
-                            alignSelf: 'start',
-                            fontSize: '0.75rem',
-                            fontWeight: 'bold',
-                            padding: '0.2rem 0.5rem',
-                            borderRadius: '4px',
-                            textTransform: 'uppercase',
-                            background: order.status === 'delivered' ? '#d4edda' : order.status === 'shipped' ? '#fff3cd' : '#f8d7da',
-                            color: order.status === 'delivered' ? '#155724' : order.status === 'shipped' ? '#856404' : '#721c24'
-                          }}>
-                            {order.status}
-                          </span>
-                          
-                          {/* Visual Shipment Progress Bar */}
-                          <div style={{ display: 'flex', alignItems: 'center', gap: '0.25rem', marginTop: '0.25rem' }}>
-                            <div style={{ width: '8px', height: '8px', borderRadius: '50%', background: '#28a745' }} title="Order Received" />
-                            <div style={{ width: '20px', height: '2px', background: (order.status === 'shipped' || order.status === 'delivered') ? '#28a745' : '#ccc' }} />
-                            <div style={{ width: '8px', height: '8px', borderRadius: '50%', background: (order.status === 'shipped' || order.status === 'delivered') ? '#28a745' : '#ccc' }} title="Dispatched" />
-                            <div style={{ width: '20px', height: '2px', background: order.status === 'delivered' ? '#28a745' : '#ccc' }} />
-                            <div style={{ width: '8px', height: '8px', borderRadius: '50%', background: order.status === 'delivered' ? '#28a745' : '#ccc' }} title="Delivered" />
+                  {userOrders.map(order => {
+                    const getDeliveryEstimateText = () => {
+                      if (!order.shippingDetails) return null;
+                      const orderDate = new Date(order.date);
+                      if (order.shippingDetails.deliveryOption === 'pickup') {
+                        return `Ready for pickup (Store Pickup)`;
+                      }
+                      const minDays = order.shippingDetails.deliveryOption === 'express' ? 1 : 3;
+                      const maxDays = order.shippingDetails.deliveryOption === 'express' ? 2 : 5;
+                      const minDate = new Date(order.date);
+                      minDate.setDate(orderDate.getDate() + minDays);
+                      const maxDate = new Date(order.date);
+                      maxDate.setDate(orderDate.getDate() + maxDays);
+                      return `Est. Delivery: ${minDate.toLocaleDateString()} - ${maxDate.toLocaleDateString()}`;
+                    };
+
+                    return (
+                      <tr key={order.id}>
+                        <td style={{ fontFamily: 'monospace', fontWeight: 'bold' }}>#{order.id.toString().slice(-6)}</td>
+                        <td>{new Date(order.date).toLocaleDateString()}</td>
+                        <td>
+                          <div style={{ fontSize: '0.9rem' }}>
+                            {order.items.map(item => `${item.title} (x${item.quantity})`).join(', ')}
                           </div>
-                          
-                          {/* Simulated SMS updates */}
-                          <div style={{ fontSize: '0.75rem', color: 'var(--text-secondary)', fontStyle: 'italic', background: 'var(--bg-secondary)', padding: '0.4rem', borderRadius: '6px', marginTop: '0.25rem' }}>
-                            💬 SMS Log: {order.status === 'delivered' 
-                              ? `Your GDI order #${order.id.toString().slice(-6)} has been safely delivered! Thank you.`
-                              : order.status === 'shipped'
-                              ? `GDI update: Order #${order.id.toString().slice(-6)} has been dispatched via GDI Logistics.`
-                              : `GDI order confirmed! We are stitching & reviewing item specs.`
-                            }
+                        </td>
+                        <td>
+                          {order.shippingDetails ? (
+                            <div style={{ fontSize: '0.85rem', lineHeight: '1.4', minWidth: '220px' }}>
+                              <div style={{ fontWeight: 'bold', color: 'var(--text-primary)', display: 'flex', alignItems: 'center', gap: '0.25rem' }}>
+                                {order.shippingDetails.deliveryOption === 'pickup' ? '🏪 Store Pickup' : order.shippingDetails.deliveryOption === 'express' ? '⚡ Express Courier' : '🚚 Standard Courier'}
+                              </div>
+                              <div style={{ color: 'var(--text-secondary)' }}>
+                                <strong>To:</strong> {order.shippingDetails.fullName} ({order.shippingDetails.phone})
+                              </div>
+                              {order.shippingDetails.deliveryOption !== 'pickup' && (
+                                <div style={{ color: 'var(--text-secondary)', fontSize: '0.8rem', marginTop: '0.15rem' }}>
+                                  {order.shippingDetails.address}, {order.shippingDetails.city}, {order.shippingDetails.state} - {order.shippingDetails.zipCode}
+                                </div>
+                              )}
+                              {(order.shippingDetails.customizationNotes || order.shippingDetails.necklineStyle || order.shippingDetails.sleeveStyle) && (
+                                <div style={{ marginTop: '0.4rem', padding: '0.5rem', background: '#f5f0eb', borderRadius: '6px', borderLeft: '3px solid var(--accent-gold)', fontSize: '0.8rem', display: 'flex', flexDirection: 'column', gap: '0.2rem' }}>
+                                  <div style={{ fontWeight: 'bold', color: 'var(--text-primary)' }}>✂️ Tailor Design Specs:</div>
+                                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.25rem', color: 'var(--text-secondary)' }}>
+                                    <div>Style: <strong>{order.shippingDetails.necklineStyle || 'Round'} / {order.shippingDetails.sleeveStyle || 'Half'}</strong></div>
+                                    <div>Size: <strong>{order.shippingDetails.bustSize ? `B:${order.shippingDetails.bustSize}" W:${order.shippingDetails.waistSize}" H:${order.shippingDetails.heightCm}cm` : 'Standard'}</strong></div>
+                                  </div>
+                                  {order.shippingDetails.customizationNotes && (
+                                    <div style={{ color: 'var(--text-secondary)', fontStyle: 'italic', borderTop: '1px dashed #ccc', paddingTop: '0.2rem', marginTop: '0.2rem' }}>
+                                      Note: "{order.shippingDetails.customizationNotes}"
+                                    </div>
+                                  )}
+                                </div>
+                              )}
+                              {order.shippingDetails.isGift && (
+                                <div style={{ marginTop: '0.4rem', fontSize: '0.8rem', color: '#b8860b' }}>
+                                  🎁 <strong>Gift message:</strong> "{order.shippingDetails.giftMessage}"
+                                </div>
+                              )}
+                            </div>
+                          ) : (
+                            <span style={{ color: 'var(--text-secondary)', fontSize: '0.85rem' }}>Store Walk-in / Legacy Order</span>
+                          )}
+                        </td>
+                        <td style={{ fontWeight: 'bold' }}>₹{Number(order.total).toLocaleString('en-IN')}</td>
+                        <td>
+                          <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
+                            <span style={{
+                              alignSelf: 'start',
+                              fontSize: '0.75rem',
+                              fontWeight: 'bold',
+                              padding: '0.2rem 0.5rem',
+                              borderRadius: '4px',
+                              textTransform: 'uppercase',
+                              background: order.status === 'delivered' ? '#d4edda' : order.status === 'shipped' ? '#fff3cd' : '#f8d7da',
+                              color: order.status === 'delivered' ? '#155724' : order.status === 'shipped' ? '#856404' : '#721c24'
+                            }}>
+                              {order.status}
+                            </span>
+                            
+                            {/* Visual Shipment Progress Bar */}
+                            <div style={{ display: 'flex', alignItems: 'center', gap: '0.25rem', marginTop: '0.25rem' }}>
+                              <div style={{ width: '8px', height: '8px', borderRadius: '50%', background: '#28a745' }} title="Order Confirmed" />
+                              <div style={{ width: '20px', height: '2px', background: (order.status === 'shipped' || order.status === 'delivered') ? '#28a745' : '#ccc' }} />
+                              <div style={{ width: '8px', height: '8px', borderRadius: '50%', background: (order.status === 'shipped' || order.status === 'delivered') ? '#28a745' : '#ccc' }} title="Dispatched" />
+                              <div style={{ width: '20px', height: '2px', background: order.status === 'delivered' ? '#28a745' : '#ccc' }} />
+                              <div style={{ width: '8px', height: '8px', borderRadius: '50%', background: order.status === 'delivered' ? '#28a745' : '#ccc' }} title="Delivered" />
+                            </div>
+
+                            {order.shippingDetails && (
+                              <div style={{ fontSize: '0.75rem', color: 'var(--accent-gold)', fontWeight: 'bold' }}>
+                                📅 {getDeliveryEstimateText()}
+                              </div>
+                            )}
+                            
+                            {/* Simulated SMS updates */}
+                            <div style={{ fontSize: '0.75rem', color: 'var(--text-secondary)', fontStyle: 'italic', background: 'var(--bg-secondary)', padding: '0.4rem', borderRadius: '6px', marginTop: '0.25rem' }}>
+                              💬 SMS Log: {order.status === 'delivered' 
+                                ? `Your GDI order #${order.id.toString().slice(-6)} has been safely delivered! Thank you.`
+                                : order.status === 'shipped'
+                                ? `GDI update: Order #${order.id.toString().slice(-6)} has been dispatched via GDI Logistics.`
+                                : `GDI order confirmed! We are stitching & reviewing item specs.`
+                              }
+                            </div>
                           </div>
-                        </div>
-                      </td>
-                    </tr>
-                  ))}
+                        </td>
+                      </tr>
+                    );
+                  })}
                 </tbody>
               </table>
             )}

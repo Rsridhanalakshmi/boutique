@@ -11,6 +11,7 @@ export default function AdminDashboard({
   onDeleteProduct, 
   onUpdateOrderStatus,
   onUpdateProductStock,
+  onDeleteReview,
   onNavigateHome 
 }) {
   const [isAuthenticated, setIsAuthenticated] = useState(false);
@@ -227,6 +228,26 @@ export default function AdminDashboard({
           >
             <CheckSquare size={16} />
             Pending Approval ({pendingProducts.length})
+          </button>
+
+          <button 
+            style={{
+              background: 'none',
+              border: 'none',
+              padding: '1rem 0.5rem',
+              fontSize: '0.95rem',
+              fontWeight: '600',
+              color: adminTab === 'reviews' ? 'var(--accent-gold)' : 'var(--text-secondary)',
+              borderBottom: adminTab === 'reviews' ? '2px solid var(--accent-gold)' : '2px solid transparent',
+              display: 'flex',
+              alignItems: 'center',
+              gap: '0.4rem',
+              cursor: 'pointer'
+            }}
+            onClick={() => setAdminTab('reviews')}
+          >
+            <span style={{ fontSize: '0.95rem', lineHeight: 1 }}>⭐</span>
+            Customer Reviews
           </button>
         </div>
       </div>
@@ -497,6 +518,7 @@ export default function AdminDashboard({
                       <th>Customer Email</th>
                       <th>Date</th>
                       <th>Purchases</th>
+                      <th>Delivery & Tailoring Notes</th>
                       <th>Total Amount</th>
                       <th>Current Status</th>
                       <th>Actions</th>
@@ -512,6 +534,48 @@ export default function AdminDashboard({
                           <div style={{ fontSize: '0.9rem' }}>
                             {order.items.map(i => `${i.title} (x${i.quantity})`).join(', ')}
                           </div>
+                        </td>
+                        <td>
+                          {order.shippingDetails ? (
+                            <div style={{ fontSize: '0.85rem', lineHeight: '1.4', minWidth: '220px' }}>
+                              <div>
+                                <strong>Method:</strong> <span style={{ textTransform: 'uppercase', fontWeight: 'bold', color: 'var(--accent-gold)' }}>{order.shippingDetails.deliveryOption}</span>
+                              </div>
+                              <div>
+                                <strong>To:</strong> {order.shippingDetails.fullName} ({order.shippingDetails.phone})
+                              </div>
+                              {order.shippingDetails.deliveryOption !== 'pickup' && (
+                                <div style={{ color: 'var(--text-secondary)', fontSize: '0.8rem', marginTop: '0.1rem' }}>
+                                  {order.shippingDetails.address}, {order.shippingDetails.city}, {order.shippingDetails.state} - {order.shippingDetails.zipCode}
+                                </div>
+                              )}
+                              {(order.shippingDetails.customizationNotes || order.shippingDetails.necklineStyle || order.shippingDetails.sleeveStyle) && (
+                                <div style={{ marginTop: '0.4rem', padding: '0.3rem 0.5rem', background: '#fff3cd', color: '#856404', borderRadius: '4px', borderLeft: '3px solid #ffeeba', fontSize: '0.8rem' }}>
+                                  ✂️ <strong>Stitching Specs:</strong>
+                                  <div style={{ fontSize: '0.75rem', marginTop: '0.1rem' }}>
+                                    Neck: <strong>{order.shippingDetails.necklineStyle || 'Round'}</strong> | Sleeve: <strong>{order.shippingDetails.sleeveStyle || 'Half'}</strong>
+                                  </div>
+                                  {order.shippingDetails.bustSize && (
+                                    <div style={{ fontSize: '0.75rem' }}>
+                                      Bust: <strong>{order.shippingDetails.bustSize}"</strong> | Waist: <strong>{order.shippingDetails.waistSize}"</strong> | Ht: <strong>{order.shippingDetails.heightCm}cm</strong>
+                                    </div>
+                                  )}
+                                  {order.shippingDetails.customizationNotes && (
+                                    <div style={{ fontStyle: 'italic', borderTop: '1px dashed #e6dbb8', paddingTop: '0.15rem', marginTop: '0.15rem' }}>
+                                      Note: "{order.shippingDetails.customizationNotes}"
+                                    </div>
+                                  )}
+                                </div>
+                              )}
+                              {order.shippingDetails.isGift && (
+                                <div style={{ marginTop: '0.4rem', fontSize: '0.8rem', color: '#b8860b', fontWeight: '500' }}>
+                                  🎁 <strong>Gift Msg:</strong> "{order.shippingDetails.giftMessage}"
+                                </div>
+                              )}
+                            </div>
+                          ) : (
+                            <span style={{ color: 'var(--text-secondary)', fontSize: '0.85rem' }}>Store Walk-in / Legacy Order</span>
+                          )}
                         </td>
                         <td style={{ fontWeight: 'bold' }}>₹{Number(order.total).toLocaleString('en-IN')}</td>
                         <td>
@@ -620,6 +684,81 @@ export default function AdminDashboard({
                   </tbody>
                 </table>
               )}
+            </div>
+          </>
+        )}
+
+        {/* REVIEWS MANAGEMENT VIEW */}
+        {adminTab === 'reviews' && (
+          <>
+            <div style={{ marginBottom: '2rem' }}>
+              <h1 style={{ fontSize: '2.5rem' }}>Customer Reviews Management</h1>
+              <p style={{ color: 'var(--text-secondary)' }}>Moderate rating submissions and delete inappropriate comments.</p>
+            </div>
+
+            <div className="admin-card" style={{ overflowX: 'auto' }}>
+              {(() => {
+                const allReviews = [];
+                products.forEach(p => {
+                  if (p.reviews && p.reviews.length > 0) {
+                    p.reviews.forEach(r => {
+                      allReviews.push({ ...r, productTitle: p.title, productId: p.id });
+                    });
+                  }
+                });
+
+                if (allReviews.length === 0) {
+                  return (
+                    <div style={{ textAlign: 'center', padding: '3rem 0', color: 'var(--text-secondary)' }}>
+                      <h3>No reviews submitted yet.</h3>
+                      <p>When customers review products, they will appear here for moderation.</p>
+                    </div>
+                  );
+                }
+
+                return (
+                  <table className="admin-list-table">
+                    <thead>
+                      <tr>
+                        <th>Product</th>
+                        <th>Reviewer</th>
+                        <th>Rating</th>
+                        <th>Comment</th>
+                        <th>Date</th>
+                        <th>Action Decision</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {allReviews.map(r => (
+                        <tr key={r.id}>
+                          <td style={{ fontWeight: '600' }}>{r.productTitle}</td>
+                          <td>{r.author}</td>
+                          <td style={{ color: 'var(--accent-gold)', fontWeight: 'bold' }}>
+                            {'★'.repeat(r.rating) + '☆'.repeat(5 - r.rating)}
+                          </td>
+                          <td style={{ fontStyle: 'italic', maxWidth: '300px', whiteSpace: 'normal', wordBreak: 'break-word' }}>
+                            "{r.comment}"
+                          </td>
+                          <td>{new Date(r.date).toLocaleDateString()}</td>
+                          <td>
+                            <button
+                              className="btn-primary"
+                              style={{ padding: '0.4rem 0.8rem', fontSize: '0.8rem', background: '#d9534f' }}
+                              onClick={() => {
+                                if (confirm("Are you sure you want to delete this customer comment?")) {
+                                  onDeleteReview(r.productId, r.id);
+                                }
+                              }}
+                            >
+                              Delete Comment
+                            </button>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                );
+              })()}
             </div>
           </>
         )}

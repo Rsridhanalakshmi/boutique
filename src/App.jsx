@@ -11,12 +11,22 @@ export default function App() {
   // Database States
   const [products, setProducts] = useState(() => {
     const saved = localStorage.getItem('gdi_boutique_products');
-    const parsed = saved ? JSON.parse(saved) : null;
+    let parsed = saved ? JSON.parse(saved) : null;
     if (parsed && parsed.length !== INITIAL_PRODUCTS.length) {
-      localStorage.setItem('gdi_boutique_products', JSON.stringify(INITIAL_PRODUCTS));
-      return INITIAL_PRODUCTS;
+      parsed = null;
     }
-    return parsed ? parsed : INITIAL_PRODUCTS;
+    const baseProducts = parsed ? parsed : INITIAL_PRODUCTS;
+    return baseProducts.map(p => ({
+      ...p,
+      reviews: p.reviews || [
+        { id: 1, author: 'Sita R.', rating: 5, comment: 'Gorgeous fabric and perfect stitching! Will buy again.', date: new Date().toISOString() }
+      ]
+    }));
+  });
+
+  const [wishlist, setWishlist] = useState(() => {
+    const saved = localStorage.getItem('gdi_boutique_wishlist');
+    return saved ? JSON.parse(saved) : [];
   });
 
   const [pendingProducts, setPendingProducts] = useState(() => {
@@ -76,6 +86,10 @@ export default function App() {
   useEffect(() => {
     localStorage.setItem('gdi_boutique_cart', JSON.stringify(cart));
   }, [cart]);
+
+  useEffect(() => {
+    localStorage.setItem('gdi_boutique_wishlist', JSON.stringify(wishlist));
+  }, [wishlist]);
 
   // Catalog modification actions
   const handleAddProduct = (newProduct) => {
@@ -142,6 +156,54 @@ export default function App() {
     setCart([]);
   };
 
+  const handleToggleWishlist = (productId) => {
+    setWishlist(prev => {
+      if (prev.includes(productId)) {
+        return prev.filter(id => id !== productId);
+      }
+      return [...prev, productId];
+    });
+  };
+
+  const handleAddReview = (productId, rating, comment) => {
+    if (!currentUser) return;
+    setProducts(prevProducts =>
+      prevProducts.map(p => {
+        if (p.id === productId) {
+          const currentReviews = p.reviews || [];
+          return {
+            ...p,
+            reviews: [
+              ...currentReviews,
+              {
+                id: Date.now(),
+                author: currentUser.name,
+                rating: Number(rating) || 5,
+                comment,
+                date: new Date().toISOString()
+              }
+            ]
+          };
+        }
+        return p;
+      })
+    );
+  };
+
+  const handleDeleteReview = (productId, reviewId) => {
+    setProducts(prevProducts =>
+      prevProducts.map(p => {
+        if (p.id === productId) {
+          return {
+            ...p,
+            reviews: (p.reviews || []).filter(r => r.id !== reviewId)
+          };
+        }
+        return p;
+      })
+    );
+  };
+
   // Cart operations
   const handleAddToCart = (product) => {
     setCart(prevCart => {
@@ -168,7 +230,7 @@ export default function App() {
     });
   };
 
-  const handleCheckout = (discountRate = 0) => {
+  const handleCheckout = (discountRate = 0, shippingDetails = null) => {
     if (!currentUser) {
       setCurrentView('customer');
       alert("Please sign in or register to place your order!");
@@ -208,7 +270,8 @@ export default function App() {
 
     const subTotal = cart.reduce((sum, item) => sum + (item.price * item.quantity), 0);
     const discount = subTotal * discountRate;
-    const finalTotal = subTotal - discount;
+    const shippingFee = shippingDetails?.shippingFee || 0;
+    const finalTotal = subTotal - discount + shippingFee;
 
     const newOrder = {
       id: Date.now(),
@@ -217,7 +280,8 @@ export default function App() {
       items: cart,
       total: finalTotal,
       discountApplied: discountRate > 0,
-      status: 'processing' // processing | shipped | delivered
+      status: 'processing', // processing | shipped | delivered
+      shippingDetails
     };
 
     setOrders(prev => [newOrder, ...prev]);
@@ -239,6 +303,9 @@ export default function App() {
           products={products} 
           currentUser={currentUser}
           cart={cart}
+          wishlist={wishlist}
+          onToggleWishlist={handleToggleWishlist}
+          onAddReview={handleAddReview}
           onAddToCart={handleAddToCart}
           onUpdateCartQty={handleUpdateCartQty}
           onCheckout={handleCheckout}
@@ -270,6 +337,7 @@ export default function App() {
           onDeleteProduct={handleDeleteProduct} 
           onUpdateOrderStatus={handleUpdateOrderStatus}
           onUpdateProductStock={handleUpdateProductStock}
+          onDeleteReview={handleDeleteReview}
           onNavigateHome={() => setCurrentView('storefront')} 
         />
       )}
